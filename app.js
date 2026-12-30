@@ -41,11 +41,11 @@ function auto(){const u=10**($("db").value/20),mn=$("min").value/fps,m=$("pad").
  if(dur-cur>.05)q.push([cur,dur]);return q}
 function finales(){let t=auto();for(const m of manual){if(m.z)continue;const n=[];for(const[a,b]of t){if(a<m.a)n.push([a,Math.min(b,m.a)]);if(b>m.b)n.push([Math.max(a,m.b),b])}
  if(m.keep)n.push([m.a,m.b]);n.sort((x,y)=>x[0]-y[0]);t=[];for(const s of n){const u=t[t.length-1];if(u&&s[0]<=u[1]+.001)u[1]=Math.max(u[1],s[1]);else t.push(s)}}return t}
-const proyecto=()=>({nombre:nom,tam:file.size,dur,fps,db:$("db").value,min:$("min").value,pad:$("pad").value,pista:pistaSel,manual,zm});
+const proyecto=()=>({nombre:nom,tam:file.size,dur,fps,db:$("db").value,min:$("min").value,pad:$("pad").value,pista:pistaSel,manual,zm,fecha:Date.now()});
 function calcula(){
  $("o_db").textContent=$("db").value+" dB";for(const i of["min","pad"])$("o_"+i).textContent=$(i).value+" fr · "+($(i).value/fps).toFixed(2)+" s";
  quedan=finales();cortes=[];let c=0;for(const[a,b]of quedan){if(a>c)cortes.push([c,a]);c=b}if(c<dur)cortes.push([c,dur]);
- if(picos){try{localStorage.setItem(clave(),JSON.stringify(proyecto()));$("sub").textContent=nom+" · Guardado"}catch(e){$("sub").textContent=nom+" · Sin guardar"}}
+ if(picos){try{localStorage.setItem(clave(),JSON.stringify(proyecto()));localStorage.setItem("cortar:ultimo",clave());$("sub").textContent=nom+" · Guardado"}catch(e){$("sub").textContent=nom+" · Sin guardar"}}
  pinta()}
 function pinta(){
  const c=$("c"),r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,g=c.getContext("2d");c.width=W*r;c.height=H*r;g.scale(r,r);
@@ -91,7 +91,17 @@ $("arch").onchange=async e=>{if(!e.target.files[0])return;file=e.target.files[0]
  try{p=p||JSON.parse(localStorage.getItem(clave()))}catch(x){}carga(p);pistasUI();analiza()};
 let pendiente=null;
 $("json").onchange=async e=>{try{pendiente=JSON.parse(await e.target.files[0].text());avisa("Ahora elige el video "+pendiente.nombre)}catch(x){avisa("Ese archivo no es un proyecto.")}e.target.value=""};
-$("exportar").onclick=()=>{if(!picos)return avisa("Primero abre un video.");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(proyecto())],{type:"application/json"}));a.download=nom.replace(/\.\w+$/,"")+".cortar.json";a.click()};
+const nombreP=()=>nom.replace(/\.\w+$/,"")+".cortar.json";
+function bajar(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(proyecto())],{type:"application/json"}));a.download=nombreP();a.click()}
+$("exportar").onclick=()=>picos?$("exporta").showModal():avisa("Primero abre un video.");
+$("cierra").onclick=()=>$("exporta").close();
+$("bajar").onclick=()=>{bajar();$("exporta").close()};
+$("compartir").onclick=async()=>{const f=new File([JSON.stringify(proyecto())],nombreP()+".txt",{type:"text/plain"});$("exporta").close();
+ try{if(!navigator.canShare?.({files:[f]}))throw Error();await navigator.share({files:[f]})}catch(e){if(e.name!="AbortError"){bajar();avisa("No se pudo compartir; lo guardé en el teléfono.")}}};
+$("reabre").onchange=e=>{if(!e.target.files[0])return;$("seguir").close();$("arch").onchange(e)};
+$("nuevo").onclick=()=>$("seguir").close();
+try{const u=JSON.parse(localStorage.getItem(localStorage.getItem("cortar:ultimo")));if(u){const m=u.fecha?Math.round((Date.now()-u.fecha)/60000):null;
+ $("ultimo").textContent=u.nombre+(m==null?"":" · hace "+(m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" días"));$("seguir").showModal()}}catch(e){}
 const c=$("c"),dedos=new Map();let g0=null;
 const tiempo=x=>Math.max(0,Math.min(dur,ini+(x-c.getBoundingClientRect().left)/c.clientWidth*ver));
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);dedos.set(e.pointerId,e.clientX);
@@ -109,7 +119,7 @@ function paso(){if(v.paused)return;const t=v.currentTime;
  if(hasta!=null){if(t>=hasta){v.pause();hasta=null}}
  else if($("concortes").checked){const x=cortes.find(([a,b])=>t>=a&&t<b-.02);if(x){if(x[1]>=dur-.05)v.pause();else if(!v.seeking)v.currentTime=x[1]}}
  if(t<ini||t>ini+ver*.85)ini=t-ver*.3;pinta();requestAnimationFrame(paso)}
-v.onplay=()=>{$("play").textContent="❚❚";paso()};v.onpause=()=>$("play").textContent="▶";v.onseeked=pinta;
+v.onplay=()=>{$("play").innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';paso()};v.onpause=()=>$("play").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';v.onseeked=pinta;
 for(const b of document.querySelectorAll("nav button"))b.onclick=()=>{for(const x of document.querySelectorAll("nav button"))x.classList.toggle("on",x==b);for(const s of document.querySelectorAll(".sec"))s.hidden=s.id!=b.dataset.s};
 new ResizeObserver(pinta).observe(c);pistasUI();calcula();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
