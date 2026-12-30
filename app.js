@@ -32,7 +32,7 @@ async function analizaSimple(){
  dur=a.duration;const p=new Float32Array(Math.ceil(dur*100));
  for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<d.length;i++){const k=i/a.sampleRate*100|0,y=Math.abs(d[i]);if(y>p[k])p[k]=y}}
  return p}
-let manual=[],zm={lista:[],pct:120,dur:0,x:.5,y:.5},sel=null,hist=[],futu=[],nom="",pistaSel=0,tab="cortes",hasta=null;
+let manual=[],zm={lista:[],pct:120,dur:0,x:.5,y:.5},sel=null,hist=[],futu=[],nom="",pistaSel=0,tab="cortes",hasta=null,extra={};
 const P=["db","min","pad"],clave=()=>"cortar:"+nom+":"+(file?file.size:0);
 function auto(){const u=10**($("db").value/20),mn=$("min").value/fps,m=$("pad").value/fps,q=[];if(!picos)return q;let cur=0,s=-1;
  for(let k=0;k<=picos.length;k++){if(k<picos.length&&picos[k]<=u){if(s<0)s=k;continue}if(s<0)continue;
@@ -41,7 +41,7 @@ function auto(){const u=10**($("db").value/20),mn=$("min").value/fps,m=$("pad").
  if(dur-cur>.05)q.push([cur,dur]);return q}
 function finales(){let t=auto();for(const m of manual){if(m.z)continue;const n=[];for(const[a,b]of t){if(a<m.a)n.push([a,Math.min(b,m.a)]);if(b>m.b)n.push([Math.max(a,m.b),b])}
  if(m.keep)n.push([m.a,m.b]);n.sort((x,y)=>x[0]-y[0]);t=[];for(const s of n){const u=t[t.length-1];if(u&&s[0]<=u[1]+.001)u[1]=Math.max(u[1],s[1]);else t.push(s)}}return t}
-const proyecto=()=>({nombre:nom,tam:file.size,dur,fps,db:$("db").value,min:$("min").value,pad:$("pad").value,pista:pistaSel,manual,zm,fecha:Date.now()});
+const proyecto=()=>({...extra,nombre:nom,tam:file.size,dur,fps,db:$("db").value,min:$("min").value,pad:$("pad").value,pista:pistaSel,manual,zm,fecha:Date.now()});
 function calcula(){
  $("o_db").textContent=$("db").value+" dB";for(const i of["min","pad"])$("o_"+i).textContent=$(i).value+" fr · "+($(i).value/fps).toFixed(2)+" s";
  quedan=finales();cortes=[];let c=0;for(const[a,b]of quedan){if(a>c)cortes.push([c,a]);c=b}if(c<dur)cortes.push([c,dur]);
@@ -83,8 +83,8 @@ $("zpct").oninput=e=>{zm={...zm,pct:+e.target.value};$("o_z").textContent=zm.pct
 $("mini").onclick=e=>{const r=$("mini").getBoundingClientRect();zm={...zm,x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};$("punto").style.cssText=`left:${zm.x*100}%;top:${zm.y*100}%`;calcula()};
 function pistasUI(){$("pistas").innerHTML="";(pistas.length?pistas:[0]).forEach((_,k)=>{const b=document.createElement("button");b.textContent=k+1;b.className=k==pistaSel?"on":"";b.onclick=()=>{pistaSel=k;pistasUI();analiza()};$("pistas").append(b)})}
 async function analiza(){const n=++turno;picos=null;calcula();try{const t=pistas[pistaSel];const p=t&&window.AudioDecoder?await analizaMp4(t,n):await analizaSimple();if(n!=turno)return;picos=p;ver=Math.min(dur,16);calcula()}catch(e){if(n==turno)di("No se pudo analizar: "+e.message)}}
-function carga(p){if(!p)return;for(const i of P)$(i).value=p[i];manual=p.manual||[];zm=p.zm||zm;pistaSel=p.pista||0;$("zpct").value=zm.pct;$("o_z").textContent=zm.pct+"%"}
-$("arch").onchange=async e=>{if(!e.target.files[0])return;file=e.target.files[0];const n=++turno;nom=file.name;picos=null;pistas=[];dur=0;fps=30;ini=0;sel=null;hist=[];futu=[];manual=[];zm={lista:[],pct:120,dur:0,x:.5,y:.5};pistaSel=0;
+function carga(p){if(!p)return;extra=p;for(const i of P){if(p[i]==null)continue;const c=$(i);c.min=Math.min(+c.min,+p[i]);c.max=Math.max(+c.max,+p[i]);c.value=p[i]}manual=p.manual||[];zm=p.zm||zm;pistaSel=p.pista||0;$("zpct").value=zm.pct;$("o_z").textContent=zm.pct+"%"}
+$("arch").onchange=async e=>{if(!e.target.files[0])return;file=e.target.files[0];const n=++turno;nom=file.name;picos=null;pistas=[];dur=0;fps=30;ini=0;sel=null;hist=[];futu=[];manual=[];zm={lista:[],pct:120,dur:0,x:.5,y:.5};pistaSel=0;extra={};
  URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(file);$("vacio").hidden=true;di("Abriendo…");
  try{const i=await abrirMp4();dur=i.duration/i.timescale;pistas=i.audioTracks;const t=i.videoTracks[0];if(t)fps=t.nb_samples/(t.samples_duration/t.timescale)||30}catch(x){}
  if(n!=turno)return;let p=pendiente;pendiente=null;if(p&&(p.tam!=file.size||Math.abs(p.dur-dur)>.5||p.nombre!=nom)){avisa("Ese proyecto es de otro video.");p=null}
