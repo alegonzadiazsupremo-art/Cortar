@@ -19,7 +19,9 @@ async function api(url,arg,cuerpo){if(Date.now()>=vence)await pideToken({grant_t
  const r=await fetch(url,{method:"POST",headers:h,body:cuerpo,cache:"no-store"});if(r.ok)return r.json();if(r.status==401)vence=0;
  const t=await r.text();if(r.status==409&&t.includes("not_found"))return null;throw Error("Dropbox "+r.status)}
 const subir=(path,p)=>api("https://content.dropboxapi.com/2/files/upload",{path,mode:"overwrite",mute:true},JSON.stringify(p));
-const revision=path=>api("https://api.dropboxapi.com/2/files/get_metadata",null,JSON.stringify({path})).then(m=>m&&m.rev);
+// el más reciente que termine así: se busca por tamaño porque Android cambia el nombre del video
+const revision=final=>api("https://api.dropboxapi.com/2/files/list_folder",null,JSON.stringify({path:""})).then(r=>
+ r.entries.filter(x=>x.name.endsWith(final)).sort((a,b)=>b.server_modified.localeCompare(a.server_modified))[0]?.rev);
 const bajarRev=rev=>api("https://content.dropboxapi.com/2/files/download",{path:"rev:"+rev});
 function huella(p){const z=p.zm||{},r=x=>Math.round(+x*1000)/1000;
  return JSON.stringify([r(p.db),r(p.min),r(p.pad),+(p.pista||0),(p.manual||[]).filter(m=>!m.z).map(m=>[r(m.a),r(m.b),!!m.keep]),
@@ -34,7 +36,7 @@ async function sincroniza(forzar){
  const p=proyecto(),mia=huella(p),yo=file;if(!forzar&&mia===mirado&&Date.now()-hora<20000)return;ocupado=true;
  try{const base="/"+p.nombre+"_"+p.tam,k="nube:"+base,s=JSON.parse(L.getItem(k)||"{}"),anota=x=>L.setItem(k,JSON.stringify(Object.assign(s,x)));
   const igual=()=>file===yo&&picos&&huella(proyecto())===mia;
-  let subirMia=true;const rev=await revision(base+".pc.json");
+  let subirMia=true;const rev=await revision("_"+p.tam+".pc.json");
   if(rev&&rev!==s.visto){const otro=await bajarRev(rev),suya=huella(otro);if(!igual())return;
    if(Math.abs((otro.dur??p.dur)-p.dur)>.5){anota({visto:rev});avisa("El proyecto de la PC es de otro video.")}
    else if(suya===mia||suya===s.base)anota({visto:rev,base:suya});
